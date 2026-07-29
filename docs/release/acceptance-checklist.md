@@ -26,7 +26,7 @@ This checklist was recorded after the clean-clone exercise. The later evidence-o
 | Local-data isolation | PASS | Clean-clone ChromaDB and query-log SQLite files had different inodes and sizes from the original repository files |
 | Clean-clone shutdown | PASS | Port 8002 was stopped after verification |
 | HTML/script static implementation | PASS | Automated test confirms use of `textContent` and `createTextNode()` and absence of `innerHTML` |
-| HTML/script browser execution | PENDING | Manual browser entry of `<script>alert("test")</script>` has not yet been performed |
+| HTML/script browser execution | PASS | Interactive browser entry of `<script>alert("test")</script>` produced no alert or script execution; the page remained functional and `POST /ask` returned HTTP 200 with `insufficient_evidence` |
 
 ## Observations and accepted limitations
 
@@ -37,4 +37,4 @@ This checklist was recorded after the clean-clone exercise. The later evidence-o
 
 ## RC1 acceptance summary
 
-The tested product commit passed clean installation, dependency validation, ingestion and vector-store reconstruction, automated regression, API startup, real local-model generation, static frontend serving, and local database-isolation checks. Product logic remains frozen. The only outstanding manual acceptance item is browser execution of the HTML/script-like input test.
+The tested product commit passed clean installation, dependency validation, ingestion and vector-store reconstruction, automated regression, API startup, real local-model generation, static frontend serving, local database-isolation checks, and the manual browser script-execution test. Product logic remains frozen.

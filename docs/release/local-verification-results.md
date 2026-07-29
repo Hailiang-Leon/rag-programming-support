@@ -139,14 +139,27 @@ The smoke request created a query-log database inside the clean clone. The gener
 
 The clean-clone files also had different sizes from the source-repository files. All generated data, `.env`, and `.venv` paths were ignored by Git, and the clean clone retained a clean tracked working tree at the tested commit.
 
-## Cleanup and remaining manual check
+## Cleanup and manual browser verification
 
 The port 8002 service was stopped after smoke testing and a follow-up connection attempt failed as expected. The original repository's port 8000 health endpoint remained available and returned `status: ok`.
 
-Static implementation safety is covered by the automated test that verifies `textContent` and `createTextNode()` are used and `innerHTML` is absent. The following execution check remains pending because no interactive browser session was available:
+Static implementation safety is covered by the automated test that verifies `textContent` and `createTextNode()` are used and `innerHTML` is absent.
+
+A later interactive browser test was completed against the unchanged product logic using the following input:
 
 ```html
 <script>alert("test")</script>
 ```
 
-The browser test must confirm that no alert appears, the page is not modified, the input is displayed only as text, and no injected script executes. No product change is required for this pending manual evidence item.
+The browser test passed with the following observations:
+
+- No alert dialog appeared.
+- No injected script executed.
+- The page did not redirect, refresh, crash, or undergo unexpected modification.
+- The input remained visible only as ordinary text.
+- The system returned an `insufficient_evidence` response.
+- `POST /ask` returned HTTP 200.
+- No uncaught JavaScript error appeared in the browser console.
+- The observed favicon and browser developer-tools 404 requests were unrelated to the test result.
+
+This completes the previously outstanding manual HTML/script execution evidence item.
