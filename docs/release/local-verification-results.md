@@ -8,8 +8,8 @@
 | Source branch | `chore/release-readiness` |
 | Product commit tested by clean clone | `91552e96f86eb3042f05ba3e9fed4b584851e0b9` |
 | Product commit subject | `Prepare RC1 and record release evaluation` |
-| Source repository | `/Users/liuhailiang/Desktop/NCI/Project/rag-programming-support` |
-| Clean-clone location | `/Users/liuhailiang/Desktop/NCI/Project/rag-programming-support-rc-clean` |
+| Source repository | `<local-project-path>` |
+| Clean-clone location | `<temporary-clean-clone-path>` |
 | Clone method | `git clone --no-local` |
 | Push or tag performed | No |
 

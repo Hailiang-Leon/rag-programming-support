@@ -12,7 +12,7 @@ This checklist was recorded after the clean-clone exercise. The later evidence-o
 | Check | Result | Evidence |
 |---|---|---|
 | Product commit available locally | PASS | `91552e96f86eb3042f05ba3e9fed4b584851e0b9` (`Prepare RC1 and record release evaluation`) |
-| Clean clone created with `--no-local` | PASS | `/Users/liuhailiang/Desktop/NCI/Project/rag-programming-support-rc-clean` resolved to the tested product commit |
+| Clean clone created with `--no-local` | PASS | `<temporary-clean-clone-path>` resolved to the tested product commit |
 | Clean virtual environment | PASS | A new Python 3.14.5 `.venv` was created inside the clean clone |
 | Dependency installation | PASS | `pip install -r requirements.txt` completed and `pip check` reported no broken requirements |
 | Source-document ingestion | PASS | 6 documents processed into 29 chunks |
