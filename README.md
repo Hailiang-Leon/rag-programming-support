@@ -421,7 +421,7 @@ No formal end-user study was conducted. Learner usefulness, clarity, trustworthi
 - Frontend rendering through `textContent` and `createTextNode()` rather than `innerHTML`
 - Automated tests for invalid input, SQL-injection-like strings, prompt boundaries, and safe rendering
 
-The static implementation test passed. A separate manual browser test using `<script>alert("test")</script>` remains pending and must not be reported as completed until it is performed in an interactive browser.
+The static implementation test and a separate interactive browser test using `<script>alert("test")</script>` both passed. The payload was treated as plain text, no alert appeared, no injected script executed, the page remained functional, and the `/ask` request returned HTTP 200 with an `insufficient_evidence` response.
 
 ## Known Limitations
 
@@ -431,7 +431,6 @@ The static implementation test passed. A separate manual browser test using `<sc
 - **Ollama failure recovery:** when Ollama is unavailable, the backend detects the failure but currently returns HTTP 500 rather than a structured learner-friendly recovery response.
 - **Local performance:** response time depends on the local model, hardware, model warm-up state, and embedding initialization.
 - **Plain-text rendering:** Markdown code fences and other formatting are displayed safely as plain text rather than rich Markdown.
-- **Manual browser evidence:** the script-like browser input test remains pending, although automated safe-rendering tests pass.
 - **Limited source corpus:** RC1 uses six curated introductory Python files and does not provide broad programming-language coverage.
 - **Keyword-based scope detection:** out-of-scope screening is intentionally conservative and is not a semantic safety classifier.
 - **No formal learner study:** the technical evaluation does not establish learning gains, usability outcomes, or learner trust.
