@@ -16,7 +16,7 @@ The RC1 implementation is a student software project and research prototype. It 
 
 - Learner-facing HTML, CSS, and JavaScript interface
 - FastAPI backend with interactive API documentation
-- Document ingestion and overlapping text chunking
+- Document ingestion and overlapping character-based chunking
 - Support for `.txt`, `.md`, and `.pdf` source files
 - Sentence Transformer embeddings using `all-MiniLM-L6-v2`
 - Persistent ChromaDB vector retrieval
@@ -41,7 +41,7 @@ The RC1 implementation is a student software project and research prototype. It 
 | Vector database | ChromaDB |
 | Local language model | Ollama with `qwen3:4b-instruct` |
 | Persistent query logging | SQLite |
-| Validation | Pydantic |
+| Request validation | Pydantic |
 | Testing | pytest and FastAPI TestClient |
 | Version control and project management | Git and GitHub |
 
@@ -49,49 +49,61 @@ The RC1 implementation is a student software project and research prototype. It 
 
 The project contains separate offline ingestion and online question-answering paths.
 
-```mermaid
-flowchart LR
-    A[Programming source files] --> B[Document loader and chunker]
-    B --> C[chunks.json]
-    C --> D[Sentence Transformer embeddings]
-    D --> E[(ChromaDB)]
+![Overall system architecture](docs/diagrams/system-architecture.png)
 
-    F[Learner web interface] --> G[FastAPI /ask]
-    G --> H[Scope and response-mode checks]
-    H --> I{Out of scope?}
-    I -- Yes --> J[Refusal response]
-    I -- No --> K[Retrieve relevant chunks]
-    E --> K
-    K --> L{Evidence available?}
-    L -- No --> M[Insufficient-evidence response]
-    L -- Yes --> N{Level-1 hint?}
-    N -- Yes --> O[Deterministic hint]
-    N -- No --> P[Ollama grounded generation]
-    J --> Q[Response]
-    M --> Q
-    O --> R[Response with citations and sources]
-    P --> R
-    Q --> S[(SQLite query log)]
-    R --> S
-```
+*Figure 1. Overall architecture of the source-grounded RAG programming support system.*
+
+The overall architecture contains three main layers:
+
+1. **Learner interaction**, including question controls and the answer-and-evidence interface.
+2. **Online RAG request processing**, including request interpretation, retrieval, evidence assessment, grounded generation, deterministic hints, refusal handling, and response assembly.
+3. **Offline data preparation and persistent services**, including source-document ingestion, embeddings, ChromaDB retrieval data, and SQLite query logging.
 
 ### Offline ingestion path
 
-1. Source documents are loaded from `data/raw/`.
-2. Documents are divided into overlapping chunks using a default chunk size of 800 characters and an overlap of 120 characters.
-3. Processed chunks are written to `data/processed/chunks.json`.
-4. `all-MiniLM-L6-v2` creates embeddings for the chunks.
-5. Embeddings, text, and metadata are stored in a persistent ChromaDB collection.
+![Offline document ingestion pipeline](docs/diagrams/offline-ingestion-pipeline.png)
+
+*Figure 2. Offline document ingestion and vector-store construction pipeline.*
+
+The offline pipeline prepares the source corpus before the application answers learner questions:
+
+1. Six curated introductory Python documents are loaded from `data/raw/`.
+2. Supported `.txt`, `.md`, and `.pdf` files are read by the document loader.
+3. Raw text is cleaned through whitespace normalization and metadata preparation.
+4. Documents are divided into overlapping character-based chunks using a default chunk size of 800 characters and an overlap of 120 characters.
+5. Processed chunks are written to `data/processed/chunks.json`.
+6. Each chunk records `source`, `chunk_id`, `text`, `char_start`, and `char_end`.
+7. `all-MiniLM-L6-v2` creates document embeddings.
+8. Embeddings, text, and metadata are stored in the persistent `programming_sources` ChromaDB collection.
+
+The verified RC1 ingestion build processes six source files into 29 chunks. The source corpus covers:
+
+- Variables
+- Loops
+- Conditionals
+- Functions
+- Lists
+- Errors
 
 ### Online request path
 
-1. The learner submits a question through the web interface or API.
-2. The backend validates the request and performs scope and response-mode checks.
-3. Relevant chunks are retrieved from ChromaDB.
-4. The system returns a refusal or insufficient-evidence response when appropriate.
-5. Level-1 hints are produced deterministically; other supported responses use the local Ollama model.
-6. The response, citation markers, and source metadata are returned to the learner.
-7. The query and response are stored in SQLite.
+![Online RAG request flow](docs/diagrams/online-rag-request-flow.png)
+
+*Figure 3. Online RAG request flow from learner question to source-grounded response and persistent logging.*
+
+The online request path operates as follows:
+
+1. The learner submits a question through the web interface or `/ask` API endpoint.
+2. FastAPI and Pydantic validate the incoming request.
+3. The backend interprets the requested response mode and hint level and performs a conservative scope check.
+4. The learner query is embedded, and the retriever obtains the highest-ranked chunks from ChromaDB.
+5. Retrieved chunks are filtered using the configured similarity threshold.
+6. The system assesses whether adequate evidence is available and whether a deterministic Level-1 hint is required.
+7. Supported explanatory answers and higher-level hints are generated through the local Ollama model.
+8. Level-1 hints, insufficient-evidence responses, and selected out-of-scope refusals are produced deterministically.
+9. The backend assembles the answer status, answer text, citation markers, and retrieved source metadata.
+10. The learner receives the final response with citations and source cards.
+11. The query, answer status, response, returned sources, and timestamp are persisted in SQLite.
 
 ## Project Structure
 
@@ -102,7 +114,10 @@ rag-programming-support/
 │   ├── processed/                   Generated chunks and ChromaDB data
 │   └── evaluation/                  Test questions and evaluation evidence
 ├── docs/
-│   ├── diagrams/                    Architecture and workflow figures
+│   ├── diagrams/
+│   │   ├── system-architecture.png
+│   │   ├── offline-ingestion-pipeline.png
+│   │   └── online-rag-request-flow.png
 │   ├── evaluation/                  Evaluation rubric and summaries
 │   ├── interim-report/
 │   ├── proposal/
@@ -130,7 +145,7 @@ Generated runtime files such as `.env`, `.venv/`, ChromaDB data, SQLite database
 
 ## Release Candidate 1 Status
 
-RC1 was verified through automated regression testing, a fixed 12-question technical evaluation, real end-to-end checks, and a clean-clone reproducibility exercise.
+RC1 was verified through automated regression testing, a fixed 12-question technical evaluation, real end-to-end checks, a manual browser safety test, and a clean-clone reproducibility exercise.
 
 | Check | RC1 result |
 |---|---:|
@@ -148,8 +163,7 @@ RC1 was verified through automated regression testing, a fixed 12-question techn
 | Reconstructed chunks | 29 |
 | Clean installation and dependency validation | Passed |
 | Real Ollama-backed smoke test | Passed |
-
-The six source files cover introductory Python variables, conditionals, loops, lists, functions, and errors.
+| Manual browser script-execution test | Passed |
 
 ## Prerequisites
 
@@ -178,7 +192,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install and validate the dependencies:
+Upgrade pip and install the project dependencies:
 
 ```bash
 python -m pip install --upgrade pip
@@ -214,13 +228,27 @@ OLLAMA_THINK=false
 OLLAMA_KEEP_ALIVE=10m
 ```
 
-`TOP_K=5` is the backend default when a request does not provide `top_k`. The learner interface and RC1 evaluation use `top_k=3`. The local `.env` file is excluded from version control.
+`TOP_K=5` is the backend default when a request does not provide `top_k`. The learner interface and RC1 evaluation use `top_k=3`.
+
+The local `.env` file is excluded from version control.
 
 ## Configure Ollama
 
+Check the locally installed Ollama models:
+
 ```bash
 ollama list
+```
+
+Install the configured model when required:
+
+```bash
 ollama pull qwen3:4b-instruct
+```
+
+Confirm that the Ollama API is available:
+
+```bash
 curl http://localhost:11434/api/tags
 ```
 
@@ -232,7 +260,7 @@ ollama serve
 
 ## Build the Retrieval Data
 
-Run the ingestion pipeline:
+Run the ingestion pipeline from the project root:
 
 ```bash
 python -m src.backend.ingestion.document_loader
@@ -244,9 +272,13 @@ Build the persistent ChromaDB vector store:
 python -m src.backend.rag.vector_store
 ```
 
-The verified RC1 build processes 6 documents into 29 chunks and stores them in the `programming_sources` collection. The first vector-store build may download the Sentence Transformer model. Generated chunks and ChromaDB files are excluded from Git and must be reconstructed in a fresh clone.
+The verified RC1 build processes six documents into 29 chunks and stores them in the `programming_sources` collection.
+
+The first vector-store build may download the Sentence Transformer model. Generated chunks and ChromaDB files are excluded from Git and must be reconstructed in a fresh clone.
 
 ## Run the Automated Tests
+
+Run the complete automated test suite:
 
 ```bash
 python -m pytest -q
@@ -262,9 +294,23 @@ Verified RC1 result:
 
 The warnings originate from third-party FastAPI/Starlette and ChromaDB compatibility notices and do not change the test result.
 
-The suite covers chunking, retrieval, generation behaviour, staged-hint rules, API endpoints, request validation, SQLite persistence, SQL-injection-like input, prompt boundaries, and safe frontend rendering.
+The automated suite covers:
+
+- Document cleaning and chunking
+- Retrieval and similarity filtering
+- Generation behaviour
+- Staged-hint rules
+- API endpoints
+- Request validation
+- SQLite persistence
+- SQL-injection-like input
+- Prompt boundaries
+- Safe frontend rendering
+- Invalid and malicious-input handling
 
 ## Run the Application
+
+Start the FastAPI application from the project root:
 
 ```bash
 python -m uvicorn src.backend.api.main:app \
@@ -280,11 +326,15 @@ Open:
 - Health check: `http://127.0.0.1:8000/health`
 - Interactive API documentation: `http://127.0.0.1:8000/docs`
 
-The application requires the reconstructed ChromaDB store for retrieval and a running Ollama service for generated answers. Deterministic Level-1 hints do not require Ollama generation after retrieval.
+The application requires the reconstructed ChromaDB store for retrieval and a running Ollama service for generated answers.
+
+Deterministic Level-1 hints do not require Ollama generation after retrieval.
 
 ## API Endpoints
 
 ### `GET /health`
+
+Checks whether the backend application is available.
 
 ```bash
 curl http://127.0.0.1:8000/health
@@ -314,9 +364,33 @@ curl -X POST http://127.0.0.1:8000/retrieve \
   }'
 ```
 
+Example response format:
+
+```json
+{
+  "query": "What is a variable in Python?",
+  "chunks_returned": 3,
+  "results": [
+    {
+      "rank": 1,
+      "chunk_id": "python_variables.txt_chunk_001",
+      "source": "python_variables.txt",
+      "text_preview": "Python Variables...",
+      "distance": 0.2402,
+      "similarity_score": 0.7598
+    }
+  ]
+}
+```
+
 ### `POST /ask`
 
-Retrieves source evidence and returns one of four statuses: `answered`, `hint`, `insufficient_evidence`, or `out_of_scope`.
+Retrieves source evidence and returns one of four answer statuses:
+
+- `answered`
+- `hint`
+- `insufficient_evidence`
+- `out_of_scope`
 
 Full-answer example:
 
@@ -360,7 +434,26 @@ curl -X POST http://127.0.0.1:8000/ask \
   }'
 ```
 
-Validation rules:
+Example answer response format:
+
+```json
+{
+  "query": "What is a variable in Python?",
+  "answer_status": "answered",
+  "answer": "A variable in Python is a name used to store a value in a program [S1].",
+  "sources": [
+    {
+      "source_id": "S1",
+      "chunk_id": "python_variables.txt_chunk_001",
+      "source": "python_variables.txt",
+      "similarity_score": 0.7598,
+      "text_preview": "Python Variables..."
+    }
+  ]
+}
+```
+
+### Request validation rules
 
 | Field | Accepted values |
 |---|---|
@@ -370,6 +463,36 @@ Validation rules:
 | `response_mode` | `auto`, `answer`, or `hint` |
 | `hint_level` | 1 to 3 |
 
+## Response Handling
+
+### Source-grounded answers
+
+When adequate evidence is retrieved, the system generates an answer grounded in the returned chunks. Citation markers such as `[S1]` and `[S2]` identify the displayed source cards.
+
+### Staged hints
+
+The system supports three hint levels:
+
+- **Level 1:** deterministic conceptual clue without the complete solution
+- **Level 2:** more explicit guidance or incomplete code
+- **Level 3:** near-complete support generated through the local model
+
+Level-1 hint behaviour is the most stable and is recommended for the release demonstration.
+
+### Insufficient evidence
+
+When retrieved chunks do not meet the required evidence threshold, the system returns:
+
+```text
+I do not have enough source evidence to answer this question reliably.
+```
+
+The system does not ask the local language model to invent an unsupported answer.
+
+### Out-of-scope refusal
+
+The prototype applies conservative keyword-based checks to selected medical, legal, and financial requests. These checks are intentionally limited and are not a general semantic safety classifier.
+
 ## Query Logging
 
 Every successful `/ask` response is stored in:
@@ -378,11 +501,25 @@ Every successful `/ask` response is stored in:
 data/evaluation/query_logs.sqlite3
 ```
 
-The SQLite table records the learner query, answer status, response, returned source metadata, and UTC timestamp. Values are inserted through parameterized queries. The runtime database is excluded from Git.
+The SQLite table records:
+
+- Learner query
+- Answer status
+- Generated or deterministic response
+- Returned source metadata
+- UTC timestamp
+
+Values are inserted through parameterized queries. The runtime database is excluded from Git.
 
 ## Technical Evaluation
 
-The RC1 system was evaluated using a fixed 12-question set covering normal explanations, debugging, staged hints, insufficient evidence, and out-of-scope refusal.
+The RC1 system was evaluated using a fixed 12-question set covering:
+
+- Normal programming explanations
+- Debugging support
+- Staged hints
+- Insufficient evidence
+- Out-of-scope refusal
 
 ### Behavioural results
 
@@ -392,6 +529,7 @@ The RC1 system was evaluated using a fixed 12-question set covering normal expla
 - Behavioural pass rate: **100.0%**
 - Mean recorded latency: **27.42 seconds**
 - Median recorded latency: **30.49 seconds**
+- Truncated answers: **0**
 - Status distribution: **9 answered, 1 hint, 1 insufficient evidence, 1 out of scope**
 
 ### Manual rubric results
@@ -420,14 +558,25 @@ No formal end-user study was conducted. Learner usefulness, clarity, trustworthi
 - Insufficient-evidence responses when retrieved support is inadequate
 - Frontend rendering through `textContent` and `createTextNode()` rather than `innerHTML`
 - Automated tests for invalid input, SQL-injection-like strings, prompt boundaries, and safe rendering
+- Interactive browser test using `<script>alert("test")</script>`
 
-The static implementation test and a separate interactive browser test using `<script>alert("test")</script>` both passed. The payload was treated as plain text, no alert appeared, no injected script executed, the page remained functional, and the `/ask` request returned HTTP 200 with an `insufficient_evidence` response.
+The static implementation test and interactive browser test both passed.
+
+During the browser test:
+
+- No alert dialog appeared
+- No injected script executed
+- The page did not redirect, refresh, crash, or undergo unexpected modification
+- The script-like input remained ordinary text
+- The system returned `insufficient_evidence`
+- `POST /ask` returned HTTP 200
+- No uncaught JavaScript error appeared in the browser console
 
 ## Known Limitations
 
 - **Level-2 hint compliance:** the local model can occasionally reveal the essential solution despite instructions to provide incomplete guidance. The release demonstration should use the stable deterministic Level-1 hint.
 - **Citation alignment:** citation identifiers map to returned sources, but the selected source is not always the strongest semantic support for a claim. Citation accuracy was the lowest RC1 rubric dimension at 85.0%.
-- **Retrieval ranking:** a direct-support chunk may occasionally fall outside the top three results.
+- **Retrieval ranking:** a directly relevant chunk may occasionally fall outside the top three results.
 - **Ollama failure recovery:** when Ollama is unavailable, the backend detects the failure but currently returns HTTP 500 rather than a structured learner-friendly recovery response.
 - **Local performance:** response time depends on the local model, hardware, model warm-up state, and embedding initialization.
 - **Plain-text rendering:** Markdown code fences and other formatting are displayed safely as plain text rather than rich Markdown.
@@ -440,6 +589,9 @@ The static implementation test and a separate interactive browser test using `<s
 
 | Artifact | Location |
 |---|---|
+| Overall system architecture | [`docs/diagrams/system-architecture.png`](docs/diagrams/system-architecture.png) |
+| Offline ingestion pipeline | [`docs/diagrams/offline-ingestion-pipeline.png`](docs/diagrams/offline-ingestion-pipeline.png) |
+| Online RAG request flow | [`docs/diagrams/online-rag-request-flow.png`](docs/diagrams/online-rag-request-flow.png) |
 | Technical evaluation question set | [`data/evaluation/test_questions.json`](data/evaluation/test_questions.json) |
 | RC1 raw evaluation output | [`data/evaluation/technical_evaluation_rc1_raw.json`](data/evaluation/technical_evaluation_rc1_raw.json) |
 | RC1 scoring sheet | [`data/evaluation/technical_evaluation_rc1_scores.csv`](data/evaluation/technical_evaluation_rc1_scores.csv) |
@@ -451,4 +603,14 @@ The static implementation test and a separate interactive browser test using `<s
 
 ## Current Development Policy
 
-RC1 product logic is frozen. Remaining work is limited to documentation, architecture figures, manual evidence completion, the final technical report, and the presentation/demo. New features or major dependency upgrades should be avoided unless required to correct a confirmed blocking defect.
+RC1 product logic is frozen.
+
+Remaining work is limited to:
+
+- Final technical report
+- Requirements migration and critical analysis
+- Presentation and live demonstration
+- Final evidence organisation
+- Submission documents
+
+New features or major dependency upgrades should be avoided unless required to correct a confirmed blocking defect.
